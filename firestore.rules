@@ -1,0 +1,446 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'positivesoch@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasValidTimestampsOnCreate(data) {
+      return data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function hasValidTimestampsOnUpdate(data, prev) {
+      return data.createdAt == prev.createdAt &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.email is string && data.email.size() <= 120 &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 60 &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 200)) &&
+             (!('savedAddresses' in data) || (data.savedAddresses is list && data.savedAddresses.size() <= 5 && (data.savedAddresses.size() == 0 || data.savedAddresses[0] is string))) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 25)) &&
+             data.notificationsEnabled is bool &&
+             data.darkThemeMode in ['SYSTEM', 'LIGHT', 'DARK'] &&
+             (!('crmStage' in data) || data.crmStage in ['Lead', 'Active', 'VIP', 'At Risk']) &&
+             (!('crmNotes' in data) || (data.crmNotes is string && data.crmNotes.size() <= 400));
+    }
+
+    function isValidStorefrontConfig(data) {
+      return data.brandName is string && data.brandName.size() >= 2 && data.brandName.size() <= 40 &&
+             data.tagline is string && data.tagline.size() >= 2 && data.tagline.size() <= 120 &&
+             data.heroHeading is string && data.heroHeading.size() >= 2 && data.heroHeading.size() <= 80 &&
+             data.heroSubtitle is string && data.heroSubtitle.size() >= 2 && data.heroSubtitle.size() <= 220 &&
+             (!('announcementText' in data) || (data.announcementText is string && data.announcementText.size() <= 160)) &&
+             data.announcementActive is bool &&
+             data.primaryColorHex is string && data.primaryColorHex.matches('^#[0-9A-Fa-f]{6}$') &&
+             data.defaultThemeMode in ['SYSTEM', 'LIGHT', 'DARK'] &&
+             data.enabledPaymentMethods is list && data.enabledPaymentMethods.size() >= 1 && data.enabledPaymentMethods.size() <= 3 &&
+             data.enabledPaymentMethods.hasOnly(['UPI', 'Cash', 'Card']) &&
+             data.taxPercent is int && data.taxPercent >= 0 && data.taxPercent <= 30 &&
+             data.enabledCities is list && data.enabledCities.size() >= 1 && data.enabledCities.size() <= 20 &&
+             data.enabledCities[0] is string &&
+             data.supportPhone is string && data.supportPhone.size() >= 4 && data.supportPhone.size() <= 30 &&
+             data.supportEmail is string && data.supportEmail.size() >= 4 && data.supportEmail.size() <= 120 &&
+             data.supportHours is string && data.supportHours.size() >= 2 && data.supportHours.size() <= 80 &&
+             data.supportHq is string && data.supportHq.size() >= 2 && data.supportHq.size() <= 160 &&
+             data.aboutHeadline is string && data.aboutHeadline.size() >= 2 && data.aboutHeadline.size() <= 100 &&
+             data.aboutBody is string && data.aboutBody.size() >= 4 && data.aboutBody.size() <= 500 &&
+             data.showOffersSection is bool &&
+             data.showReviewsSection is bool &&
+             data.showFaqSection is bool;
+    }
+
+    function isValidAdminAuth(data) {
+      return data.adminEmail is string && data.adminEmail == 'positivesoch@gmail.com' &&
+             data.passcodeSalt is string && data.passcodeSalt.size() >= 16 && data.passcodeSalt.size() <= 128 &&
+             data.passcodeHash is string && data.passcodeHash.size() >= 24 && data.passcodeHash.size() <= 256;
+    }
+
+    function isValidCategory(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 50 &&
+             data.shortDescription is string && data.shortDescription.size() >= 4 && data.shortDescription.size() <= 140 &&
+             data.iconKey in ['PLUMBING', 'ELECTRICAL', 'PAINTING', 'SALON', 'CLEANING', 'APPLIANCE', 'CARPENTRY', 'PEST_CONTROL', 'CUSTOM'] &&
+             data.group in ['REPAIR', 'BEAUTY', 'CLEANING', 'RENOVATION', 'OTHER'] &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+             data.active is bool &&
+             data.featured is bool;
+    }
+
+    function isValidService(data) {
+      return isValidId(data.categoryId) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 70 &&
+             data.shortDescription is string && data.shortDescription.size() >= 4 && data.shortDescription.size() <= 160 &&
+             data.priceAmount is int && data.priceAmount >= 0 && data.priceAmount <= 500000 &&
+             data.priceLabel is string && data.priceLabel.size() >= 1 && data.priceLabel.size() <= 30 &&
+             data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 1440 &&
+             data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+             data.active is bool &&
+             data.featured is bool;
+    }
+
+    function isValidOffer(data) {
+      return data.code is string && data.code.size() >= 2 && data.code.size() <= 30 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             data.description is string && data.description.size() >= 4 && data.description.size() <= 200 &&
+             data.discountType in ['PERCENT', 'FLAT'] &&
+             data.discountValue is int && data.discountValue >= 1 && data.discountValue <= 50000 &&
+             data.maxDiscount is int && data.maxDiscount >= 1 && data.maxDiscount <= 100000 &&
+             data.minOrderAmount is int && data.minOrderAmount >= 0 && data.minOrderAmount <= 500000 &&
+             data.validUntil is string && data.validUntil.size() >= 2 && data.validUntil.size() <= 60 &&
+             data.terms is list && data.terms.size() <= 8 && (data.terms.size() == 0 || data.terms[0] is string) &&
+             data.active is bool &&
+             data.expired is bool;
+    }
+
+    function isValidCmsPage(data) {
+      return data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 60 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.pageType in ['PAGE', 'FAQ'] &&
+             data.categoryLabel is string && data.categoryLabel.size() >= 2 && data.categoryLabel.size() <= 50 &&
+             data.body is string && data.body.size() >= 4 && data.body.size() <= 2000 &&
+             data.published is bool &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000;
+    }
+
+    function isValidBooking(data) {
+      return isValidId(data.serviceId) &&
+             data.serviceTitle is string && data.serviceTitle.size() >= 2 && data.serviceTitle.size() <= 70 &&
+             data.categoryName is string && data.categoryName.size() >= 2 && data.categoryName.size() <= 50 &&
+             data.priceAmount is int && data.priceAmount >= 0 && data.priceAmount <= 500000 &&
+             data.priceLabel is string && data.priceLabel.size() >= 1 && data.priceLabel.size() <= 30 &&
+             data.quantity is int && data.quantity >= 1 && data.quantity <= 20 &&
+             data.scheduledDate is string && data.scheduledDate.size() >= 4 && data.scheduledDate.size() <= 40 &&
+             data.timeSlot is string && data.timeSlot.size() >= 3 && data.timeSlot.size() <= 40 &&
+             data.address is string && data.address.size() >= 4 && data.address.size() <= 200 &&
+             data.addressType in ['Home', 'Office', 'Other'] &&
+             data.paymentMethod in ['UPI', 'Cash', 'Card', 'Pay on Service'] &&
+             data.paymentStatus in ['Pending', 'Paid', 'Refunded'] &&
+             (!('customerName' in data) || (data.customerName is string && data.customerName.size() <= 60)) &&
+             (!('customerEmail' in data) || (data.customerEmail is string && data.customerEmail.size() <= 120)) &&
+             (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 25)) &&
+             (!('couponCode' in data) || (data.couponCode is string && data.couponCode.size() <= 30)) &&
+             data.discountAmount is int && data.discountAmount >= 0 && data.discountAmount <= 500000 &&
+             data.taxAmount is int && data.taxAmount >= 0 && data.taxAmount <= 100000 &&
+             data.finalTotal is int && data.finalTotal >= 0 && data.finalTotal <= 5000000 &&
+             data.assignedProName is string && data.assignedProName.size() >= 2 && data.assignedProName.size() <= 60 &&
+             (!('assignedProPhone' in data) || (data.assignedProPhone is string && data.assignedProPhone.size() <= 30)) &&
+             data.assignedProRating is number && data.assignedProRating >= 0 && data.assignedProRating <= 5 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 250)) &&
+             (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300)) &&
+             (!('userRating' in data) || (data.userRating is number && data.userRating >= 1 && data.userRating <= 5)) &&
+             (!('userReview' in data) || (data.userReview is string && data.userReview.size() <= 300)) &&
+             data.status in ['SCHEDULED', 'CONFIRMED', 'COMPLETED', 'CANCELLED'];
+    }
+
+    function isValidInquiry(data) {
+      return (!('senderName' in data) || (data.senderName is string && data.senderName.size() <= 60)) &&
+             (!('senderEmail' in data) || (data.senderEmail is string && data.senderEmail.size() <= 120)) &&
+             data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 100 &&
+             data.topic is string && data.topic.size() >= 2 && data.topic.size() <= 50 &&
+             data.message is string && data.message.size() >= 5 && data.message.size() <= 600 &&
+             (!('contactPhone' in data) || (data.contactPhone is string && data.contactPhone.size() <= 25)) &&
+             (!('adminReply' in data) || (data.adminReply is string && data.adminReply.size() <= 500)) &&
+             data.status in ['OPEN', 'IN_PROGRESS', 'RESOLVED'];
+    }
+
+    // --- Shared Storefront & Admin Backend Collections ---
+    match /storefront/{docId} {
+      // Public non-PII theme, pages & payment display config
+      allow get: if docId == 'main';
+      allow list: if false;
+
+      allow create: if isAdmin() &&
+                       docId == 'main' &&
+                       incoming().keys().hasAll([
+                         'brandName', 'tagline', 'heroHeading', 'heroSubtitle', 'announcementActive',
+                         'primaryColorHex', 'defaultThemeMode', 'enabledPaymentMethods', 'taxPercent',
+                         'enabledCities', 'supportPhone', 'supportEmail', 'supportHours', 'supportHq',
+                         'aboutHeadline', 'aboutBody', 'showOffersSection', 'showReviewsSection',
+                         'showFaqSection', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'brandName', 'tagline', 'heroHeading', 'heroSubtitle', 'announcementText',
+                         'announcementActive', 'primaryColorHex', 'defaultThemeMode', 'enabledPaymentMethods',
+                         'taxPercent', 'enabledCities', 'supportPhone', 'supportEmail', 'supportHours',
+                         'supportHq', 'aboutHeadline', 'aboutBody', 'showOffersSection',
+                         'showReviewsSection', 'showFaqSection', 'updatedAt'
+                       ]) &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidStorefrontConfig(incoming());
+
+      allow update: if isAdmin() &&
+                       docId == 'main' &&
+                       isValidStorefrontConfig(incoming()) &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'brandName', 'tagline', 'heroHeading', 'heroSubtitle', 'announcementText',
+                         'announcementActive', 'primaryColorHex', 'defaultThemeMode', 'enabledPaymentMethods',
+                         'taxPercent', 'enabledCities', 'supportPhone', 'supportEmail', 'supportHours',
+                         'supportHq', 'aboutHeadline', 'aboutBody', 'showOffersSection',
+                         'showReviewsSection', 'showFaqSection', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+    }
+
+    match /platformSettings/{settingId} {
+      allow get: if isAdmin() && settingId == 'adminAuth';
+      allow list: if false;
+
+      allow create: if isAdmin() &&
+                       settingId == 'adminAuth' &&
+                       incoming().keys().hasAll(['adminEmail', 'passcodeSalt', 'passcodeHash', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['adminEmail', 'passcodeSalt', 'passcodeHash', 'createdAt', 'updatedAt']) &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidAdminAuth(incoming());
+
+      allow update: if isAdmin() &&
+                       settingId == 'adminAuth' &&
+                       isValidAdminAuth(incoming()) &&
+                       hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['adminEmail', 'passcodeSalt', 'passcodeHash', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    match /catalogCategories/{categoryId} {
+      allow get: if isValidId(categoryId) && (isAdmin() || existing().active == true);
+      allow list: if isAdmin() || existing().active == true;
+
+      allow create: if isAdmin() &&
+                       isValidId(categoryId) &&
+                       incoming().keys().hasAll(['name', 'shortDescription', 'iconKey', 'group', 'sortOrder', 'active', 'featured', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'shortDescription', 'iconKey', 'group', 'sortOrder', 'active', 'featured', 'createdAt', 'updatedAt']) &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidCategory(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(categoryId) &&
+                       isValidCategory(incoming()) &&
+                       hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'shortDescription', 'iconKey', 'group', 'sortOrder', 'active', 'featured', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    match /catalogServices/{serviceId} {
+      allow get: if isValidId(serviceId) && (isAdmin() || existing().active == true);
+      allow list: if isAdmin() || existing().active == true;
+
+      allow create: if isAdmin() &&
+                       isValidId(serviceId) &&
+                       incoming().keys().hasAll(['categoryId', 'title', 'shortDescription', 'priceAmount', 'priceLabel', 'durationMinutes', 'rating', 'active', 'featured', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['categoryId', 'title', 'shortDescription', 'priceAmount', 'priceLabel', 'durationMinutes', 'rating', 'active', 'featured', 'createdAt', 'updatedAt']) &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidService(incoming()) &&
+                       existsAfter(/databases/$(database)/documents/catalogCategories/$(incoming().categoryId));
+
+      allow update: if isAdmin() &&
+                       isValidId(serviceId) &&
+                       isValidService(incoming()) &&
+                       hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'title', 'shortDescription', 'priceAmount', 'priceLabel', 'durationMinutes', 'rating', 'active', 'featured', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    match /catalogOffers/{offerCode} {
+      allow get: if isValidId(offerCode) && (isAdmin() || existing().active == true);
+      allow list: if isAdmin() || existing().active == true;
+
+      allow create: if isAdmin() &&
+                       isValidId(offerCode) &&
+                       incoming().keys().hasAll(['code', 'title', 'description', 'discountType', 'discountValue', 'maxDiscount', 'minOrderAmount', 'validUntil', 'terms', 'active', 'expired', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['code', 'title', 'description', 'discountType', 'discountValue', 'maxDiscount', 'minOrderAmount', 'validUntil', 'terms', 'active', 'expired', 'createdAt', 'updatedAt']) &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidOffer(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(offerCode) &&
+                       isValidOffer(incoming()) &&
+                       hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['code', 'title', 'description', 'discountType', 'discountValue', 'maxDiscount', 'minOrderAmount', 'validUntil', 'terms', 'active', 'expired', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(offerCode);
+    }
+
+    match /catalogPages/{pageId} {
+      allow get: if isValidId(pageId) && (isAdmin() || existing().published == true);
+      allow list: if isAdmin() || existing().published == true;
+
+      allow create: if isAdmin() &&
+                       isValidId(pageId) &&
+                       incoming().keys().hasAll(['slug', 'title', 'pageType', 'categoryLabel', 'body', 'published', 'sortOrder', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['slug', 'title', 'pageType', 'categoryLabel', 'body', 'published', 'sortOrder', 'createdAt', 'updatedAt']) &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidCmsPage(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(pageId) &&
+                       isValidCmsPage(incoming()) &&
+                       hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'title', 'pageType', 'categoryLabel', 'body', 'published', 'sortOrder', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(pageId);
+    }
+
+    // --- Global Customer Orders & SRM Bookings ---
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn() && isValidId(bookingId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(bookingId) &&
+                       incoming().userId is string &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'serviceId', 'serviceTitle', 'categoryName', 'priceAmount', 'priceLabel', 'quantity', 'scheduledDate', 'timeSlot', 'address', 'addressType', 'paymentMethod', 'paymentStatus', 'discountAmount', 'taxAmount', 'finalTotal', 'assignedProName', 'assignedProRating', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'serviceId', 'serviceTitle', 'categoryName', 'priceAmount', 'priceLabel', 'quantity', 'scheduledDate', 'timeSlot', 'address', 'addressType', 'paymentMethod', 'paymentStatus', 'customerName', 'customerEmail', 'customerPhone', 'couponCode', 'discountAmount', 'taxAmount', 'finalTotal', 'assignedProName', 'assignedProPhone', 'assignedProRating', 'notes', 'userRating', 'userReview', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().status == 'SCHEDULED' &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidBooking(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(bookingId) &&
+                       isValidBooking(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().serviceId == existing().serviceId &&
+                       hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                       (
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['scheduledDate', 'timeSlot', 'address', 'addressType', 'paymentMethod', 'paymentStatus', 'assignedProName', 'assignedProPhone', 'assignedProRating', 'notes', 'adminNote', 'status', 'updatedAt'])) ||
+                         (existing().userId == request.auth.uid &&
+                          !(existing().status in ['COMPLETED', 'CANCELLED']) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['scheduledDate', 'timeSlot', 'address', 'addressType', 'notes', 'status', 'paymentStatus', 'updatedAt'])) ||
+                         (existing().userId == request.auth.uid &&
+                          existing().status == 'COMPLETED' &&
+                          incoming().status == 'COMPLETED' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['userRating', 'userReview', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(bookingId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- Global Customer Inquiries & CRM Tickets ---
+    match /inquiries/{inquiryId} {
+      allow get: if isSignedIn() && isValidId(inquiryId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(inquiryId) &&
+                       incoming().userId is string &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'subject', 'topic', 'message', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'senderName', 'senderEmail', 'subject', 'topic', 'message', 'contactPhone', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().status == 'OPEN' &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidInquiry(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(inquiryId) &&
+                       isValidInquiry(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                       (
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminReply', 'updatedAt'])) ||
+                         (existing().userId == request.auth.uid &&
+                          existing().status != 'RESOLVED' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(inquiryId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- User Profiles & Legacy Per-User Collections ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'city', 'notificationsEnabled', 'darkThemeMode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'city', 'address', 'savedAddresses', 'phone', 'notificationsEnabled', 'darkThemeMode', 'createdAt', 'updatedAt']) &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                       (
+                         (isOwner(userId) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'city', 'address', 'savedAddresses', 'phone', 'notificationsEnabled', 'darkThemeMode', 'updatedAt'])) ||
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'city', 'address', 'phone', 'notificationsEnabled', 'darkThemeMode', 'crmStage', 'crmNotes', 'updatedAt']))
+                       );
+
+      allow delete: if (isOwner(userId) || isAdmin()) && isValidId(userId);
+
+      match /categories/{categoryId} {
+        allow get: if isOwner(userId) && isValidId(categoryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(categoryId) && incoming().keys().hasAll(['name', 'shortDescription', 'iconKey', 'group', 'sortOrder', 'active', 'featured', 'createdAt', 'updatedAt']) && incoming().keys().hasOnly(['name', 'shortDescription', 'iconKey', 'group', 'sortOrder', 'active', 'featured', 'createdAt', 'updatedAt']) && hasValidTimestampsOnCreate(incoming()) && isValidCategory(incoming());
+        allow update: if isOwner(userId) && isValidId(categoryId) && isValidCategory(incoming()) && hasValidTimestampsOnUpdate(incoming(), existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'shortDescription', 'iconKey', 'group', 'sortOrder', 'active', 'featured', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(categoryId);
+      }
+
+      match /services/{serviceId} {
+        allow get: if isOwner(userId) && isValidId(serviceId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(serviceId) && incoming().keys().hasAll(['categoryId', 'title', 'shortDescription', 'priceAmount', 'priceLabel', 'durationMinutes', 'rating', 'active', 'featured', 'createdAt', 'updatedAt']) && incoming().keys().hasOnly(['categoryId', 'title', 'shortDescription', 'priceAmount', 'priceLabel', 'durationMinutes', 'rating', 'active', 'featured', 'createdAt', 'updatedAt']) && hasValidTimestampsOnCreate(incoming()) && isValidService(incoming()) && existsAfter(/databases/$(database)/documents/users/$(userId)/categories/$(incoming().categoryId));
+        allow update: if isOwner(userId) && isValidId(serviceId) && isValidService(incoming()) && hasValidTimestampsOnUpdate(incoming(), existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'title', 'shortDescription', 'priceAmount', 'priceLabel', 'durationMinutes', 'rating', 'active', 'featured', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(serviceId);
+      }
+
+      match /bookings/{bookingId} {
+        allow get: if isOwner(userId) && isValidId(bookingId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(bookingId) && incoming().keys().hasAll(['serviceId', 'serviceTitle', 'categoryName', 'priceAmount', 'priceLabel', 'quantity', 'scheduledDate', 'timeSlot', 'address', 'addressType', 'paymentMethod', 'paymentStatus', 'discountAmount', 'taxAmount', 'finalTotal', 'assignedProName', 'assignedProRating', 'status', 'createdAt', 'updatedAt']) && incoming().keys().hasOnly(['serviceId', 'serviceTitle', 'categoryName', 'priceAmount', 'priceLabel', 'quantity', 'scheduledDate', 'timeSlot', 'address', 'addressType', 'paymentMethod', 'paymentStatus', 'customerName', 'customerEmail', 'customerPhone', 'couponCode', 'discountAmount', 'taxAmount', 'finalTotal', 'assignedProName', 'assignedProPhone', 'assignedProRating', 'notes', 'userRating', 'userReview', 'status', 'createdAt', 'updatedAt']) && incoming().status == 'SCHEDULED' && hasValidTimestampsOnCreate(incoming()) && isValidBooking(incoming());
+        allow update: if isOwner(userId) && isValidId(bookingId) && isValidBooking(incoming()) && incoming().serviceId == existing().serviceId && hasValidTimestampsOnUpdate(incoming(), existing()) && ((!(existing().status in ['COMPLETED', 'CANCELLED']) && incoming().diff(existing()).affectedKeys().hasOnly(['scheduledDate', 'timeSlot', 'address', 'addressType', 'notes', 'status', 'paymentStatus', 'updatedAt'])) || (existing().status == 'COMPLETED' && incoming().status == 'COMPLETED' && incoming().diff(existing()).affectedKeys().hasOnly(['userRating', 'userReview', 'updatedAt'])));
+        allow delete: if isOwner(userId) && isValidId(bookingId);
+      }
+
+      match /inquiries/{inquiryId} {
+        allow get: if isOwner(userId) && isValidId(inquiryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(inquiryId) && incoming().keys().hasAll(['subject', 'topic', 'message', 'status', 'createdAt', 'updatedAt']) && incoming().keys().hasOnly(['senderName', 'senderEmail', 'subject', 'topic', 'message', 'contactPhone', 'status', 'createdAt', 'updatedAt']) && incoming().status == 'OPEN' && hasValidTimestampsOnCreate(incoming()) && isValidInquiry(incoming());
+        allow update: if isOwner(userId) && isValidId(inquiryId) && isValidInquiry(incoming()) && existing().status != 'RESOLVED' && hasValidTimestampsOnUpdate(incoming(), existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(inquiryId);
+      }
+    }
+  }
+}

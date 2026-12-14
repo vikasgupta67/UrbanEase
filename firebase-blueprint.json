@@ -1,0 +1,266 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated customer profile, city selection, saved addresses, preferences, and CRM metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "displayName": { "type": "string", "description": "User full name." },
+        "email": { "type": "string", "description": "User email address." },
+        "city": { "type": "string", "description": "Selected service city such as Delhi NCR." },
+        "address": { "type": "string", "description": "Saved default service address." },
+        "savedAddresses": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Up to 5 saved customer service addresses."
+        },
+        "phone": { "type": "string", "description": "Optional contact phone number." },
+        "notificationsEnabled": { "type": "boolean", "description": "Booking & offer notifications toggle." },
+        "darkThemeMode": { "type": "string", "enum": ["SYSTEM", "LIGHT", "DARK"], "description": "App theme preference." },
+        "crmStage": { "type": "string", "enum": ["Lead", "Active", "VIP", "At Risk"], "description": "Admin-only CRM customer lifecycle stage." },
+        "crmNotes": { "type": "string", "description": "Admin-only CRM internal notes." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": ["userId", "displayName", "email", "city", "notificationsEnabled", "darkThemeMode", "createdAt", "updatedAt"]
+    },
+    "StorefrontConfig": {
+      "title": "StorefrontConfig",
+      "description": "Global storefront appearance, theme, hero copy, payment modes, tax, cities, and support info controlled by Admin.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "description": "App brand name." },
+        "tagline": { "type": "string", "description": "Brand subtitle tagline." },
+        "heroHeading": { "type": "string", "description": "Homepage hero banner heading." },
+        "heroSubtitle": { "type": "string", "description": "Homepage hero banner subtitle." },
+        "announcementText": { "type": "string", "description": "Optional top promo announcement bar copy." },
+        "announcementActive": { "type": "boolean", "description": "Whether announcement banner is displayed." },
+        "primaryColorHex": { "type": "string", "description": "6-digit hex primary color token e.g. #6E42C1." },
+        "defaultThemeMode": { "type": "string", "enum": ["SYSTEM", "LIGHT", "DARK"], "description": "Default storefront theme mode." },
+        "enabledPaymentMethods": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Enabled payment modes among UPI, Cash, Card."
+        },
+        "taxPercent": { "type": "integer", "description": "Checkout tax and convenience fee percentage." },
+        "enabledCities": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Supported service cities."
+        },
+        "supportPhone": { "type": "string", "description": "Customer care phone." },
+        "supportEmail": { "type": "string", "description": "Customer care email." },
+        "supportHours": { "type": "string", "description": "Customer care operating hours." },
+        "supportHq": { "type": "string", "description": "Headquarters address." },
+        "aboutHeadline": { "type": "string", "description": "About Us headline." },
+        "aboutBody": { "type": "string", "description": "About Us overview paragraph." },
+        "showOffersSection": { "type": "boolean", "description": "Toggle Home offers banner visibility." },
+        "showReviewsSection": { "type": "boolean", "description": "Toggle Home customer reviews visibility." },
+        "showFaqSection": { "type": "boolean", "description": "Toggle Home FAQ preview visibility." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "brandName", "tagline", "heroHeading", "heroSubtitle", "announcementActive",
+        "primaryColorHex", "defaultThemeMode", "enabledPaymentMethods", "taxPercent",
+        "enabledCities", "supportPhone", "supportEmail", "supportHours", "supportHq",
+        "aboutHeadline", "aboutBody", "showOffersSection", "showReviewsSection", "showFaqSection", "updatedAt"
+      ]
+    },
+    "AdminAuthConfig": {
+      "title": "AdminAuthConfig",
+      "description": "Salted PBKDF2 admin lock credential metadata stored securely in Firestore.",
+      "type": "object",
+      "properties": {
+        "adminEmail": { "type": "string", "description": "Administrator verified email address." },
+        "passcodeSalt": { "type": "string", "description": "Base64 random salt." },
+        "passcodeHash": { "type": "string", "description": "Base64 PBKDF2WithHmacSHA256 hash." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["adminEmail", "passcodeSalt", "passcodeHash", "createdAt", "updatedAt"]
+    },
+    "ServiceCategory": {
+      "title": "ServiceCategory",
+      "description": "Global storefront home service category managed by Admin.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Category display name." },
+        "shortDescription": { "type": "string", "description": "Concise 1-line summary of the category." },
+        "iconKey": {
+          "type": "string",
+          "enum": ["PLUMBING", "ELECTRICAL", "PAINTING", "SALON", "CLEANING", "APPLIANCE", "CARPENTRY", "PEST_CONTROL", "CUSTOM"],
+          "description": "Icon identifier mapped in UI."
+        },
+        "group": {
+          "type": "string",
+          "enum": ["REPAIR", "BEAUTY", "CLEANING", "RENOVATION", "OTHER"],
+          "description": "High-level catalog group."
+        },
+        "sortOrder": { "type": "integer", "description": "Display ordering index." },
+        "active": { "type": "boolean", "description": "Whether category is active in storefront." },
+        "featured": { "type": "boolean", "description": "Whether category appears on Home quick grid." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["name", "shortDescription", "iconKey", "group", "sortOrder", "active", "featured", "createdAt", "updatedAt"]
+    },
+    "HomeServiceItem": {
+      "title": "HomeServiceItem",
+      "description": "Global bookable home service product managed by Admin.",
+      "type": "object",
+      "properties": {
+        "categoryId": { "type": "string", "description": "Parent ServiceCategory document ID." },
+        "title": { "type": "string", "description": "Service title." },
+        "shortDescription": { "type": "string", "description": "Concise service scope description." },
+        "priceAmount": { "type": "integer", "description": "Base price amount." },
+        "priceLabel": { "type": "string", "description": "Formatted price string." },
+        "durationMinutes": { "type": "integer", "description": "Estimated service duration in minutes." },
+        "rating": { "type": "number", "description": "Average service rating from 0 to 5." },
+        "active": { "type": "boolean", "description": "Whether service is active in storefront." },
+        "featured": { "type": "boolean", "description": "Whether service appears in Most Booked." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["categoryId", "title", "shortDescription", "priceAmount", "priceLabel", "durationMinutes", "rating", "active", "featured", "createdAt", "updatedAt"]
+    },
+    "StorefrontOffer": {
+      "title": "StorefrontOffer",
+      "description": "Admin-managed promo code and discount rule.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "description": "Promo coupon code." },
+        "title": { "type": "string", "description": "Offer headline." },
+        "description": { "type": "string", "description": "Short offer description." },
+        "discountType": { "type": "string", "enum": ["PERCENT", "FLAT"], "description": "Percentage or flat INR discount." },
+        "discountValue": { "type": "integer", "description": "Percentage value or flat amount." },
+        "maxDiscount": { "type": "integer", "description": "Maximum INR discount cap." },
+        "minOrderAmount": { "type": "integer", "description": "Minimum cart subtotal to qualify." },
+        "validUntil": { "type": "string", "description": "Expiry display string." },
+        "terms": { "type": "array", "items": { "type": "string" }, "description": "Offer terms list." },
+        "active": { "type": "boolean", "description": "Whether visible in storefront." },
+        "expired": { "type": "boolean", "description": "Whether coupon has expired." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["code", "title", "description", "discountType", "discountValue", "maxDiscount", "minOrderAmount", "validUntil", "terms", "active", "expired", "createdAt", "updatedAt"]
+    },
+    "CmsPageItem": {
+      "title": "CmsPageItem",
+      "description": "WordPress-style CMS page or FAQ entry editable by Admin.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "description": "Page slug identifier." },
+        "title": { "type": "string", "description": "Page title or FAQ question." },
+        "pageType": { "type": "string", "enum": ["PAGE", "FAQ"], "description": "CMS entry type." },
+        "categoryLabel": { "type": "string", "description": "Section or FAQ category." },
+        "body": { "type": "string", "description": "Page content or FAQ answer." },
+        "published": { "type": "boolean", "description": "Whether visible in the customer app." },
+        "sortOrder": { "type": "integer", "description": "Ordering priority." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["slug", "title", "pageType", "categoryLabel", "body", "published", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "ServiceBooking": {
+      "title": "ServiceBooking",
+      "description": "Customer service booking and SRM record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "serviceId": { "type": "string", "description": "Referenced HomeServiceItem ID." },
+        "serviceTitle": { "type": "string", "description": "Snapshot title of booked service." },
+        "categoryName": { "type": "string", "description": "Snapshot category name." },
+        "priceAmount": { "type": "integer", "description": "Unit service price." },
+        "priceLabel": { "type": "string", "description": "Formatted unit price." },
+        "quantity": { "type": "integer", "description": "Service unit quantity." },
+        "scheduledDate": { "type": "string", "description": "Chosen appointment date." },
+        "timeSlot": { "type": "string", "description": "Chosen appointment time window." },
+        "address": { "type": "string", "description": "Service delivery address." },
+        "addressType": { "type": "string", "enum": ["Home", "Office", "Other"], "description": "Address label." },
+        "paymentMethod": { "type": "string", "enum": ["UPI", "Cash", "Card", "Pay on Service"], "description": "Chosen payment mode." },
+        "paymentStatus": { "type": "string", "enum": ["Pending", "Paid", "Refunded"], "description": "Payment state." },
+        "customerName": { "type": "string", "description": "Customer full name." },
+        "customerEmail": { "type": "string", "description": "Customer email for invoice delivery." },
+        "customerPhone": { "type": "string", "description": "Customer mobile number for WhatsApp invoice." },
+        "couponCode": { "type": "string", "description": "Optional applied promo coupon." },
+        "discountAmount": { "type": "integer", "description": "Discount amount applied." },
+        "taxAmount": { "type": "integer", "description": "Taxes & convenience fees." },
+        "finalTotal": { "type": "integer", "description": "Final payable amount." },
+        "assignedProName": { "type": "string", "description": "Assigned verified specialist name." },
+        "assignedProPhone": { "type": "string", "description": "Assigned specialist phone." },
+        "assignedProRating": { "type": "number", "description": "Assigned specialist rating." },
+        "notes": { "type": "string", "description": "Customer instructions." },
+        "adminNote": { "type": "string", "description": "Admin SRM dispatch note." },
+        "userRating": { "type": "number", "description": "Customer rating submitted after completion." },
+        "userReview": { "type": "string", "description": "Customer review text." },
+        "status": { "type": "string", "enum": ["SCHEDULED", "CONFIRMED", "COMPLETED", "CANCELLED"], "description": "Booking lifecycle status." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId", "serviceId", "serviceTitle", "categoryName", "priceAmount", "priceLabel",
+        "quantity", "scheduledDate", "timeSlot", "address", "addressType",
+        "paymentMethod", "paymentStatus", "discountAmount", "taxAmount", "finalTotal",
+        "assignedProName", "assignedProRating", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "ContactInquiry": {
+      "title": "ContactInquiry",
+      "description": "Customer support or CRM inquiry submitted via Contact Us.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "senderName": { "type": "string", "description": "Optional sender full name." },
+        "senderEmail": { "type": "string", "description": "Optional sender email address." },
+        "subject": { "type": "string", "description": "Inquiry subject." },
+        "topic": { "type": "string", "description": "Support topic category." },
+        "message": { "type": "string", "description": "Short support message." },
+        "contactPhone": { "type": "string", "description": "Optional callback phone number." },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "RESOLVED"], "description": "Inquiry ticket status." },
+        "adminReply": { "type": "string", "description": "Admin CRM response note." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": ["userId", "subject", "topic", "message", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Customer profile, saved addresses, preferences & CRM metadata."
+    },
+    "/storefront/{docId}": {
+      "schema": { "$ref": "#/entities/StorefrontConfig" },
+      "description": "Global storefront configuration document at /storefront/main."
+    },
+    "/platformSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/AdminAuthConfig" },
+      "description": "Admin authentication hash settings at /platformSettings/adminAuth."
+    },
+    "/catalogCategories/{categoryId}": {
+      "schema": { "$ref": "#/entities/ServiceCategory" },
+      "description": "Global service categories managed via Admin Panel."
+    },
+    "/catalogServices/{serviceId}": {
+      "schema": { "$ref": "#/entities/HomeServiceItem" },
+      "description": "Global home service products managed via Admin Panel."
+    },
+    "/catalogOffers/{offerCode}": {
+      "schema": { "$ref": "#/entities/StorefrontOffer" },
+      "description": "Global promo offers & coupons managed via Admin Panel."
+    },
+    "/catalogPages/{pageId}": {
+      "schema": { "$ref": "#/entities/CmsPageItem" },
+      "description": "WordPress-style CMS pages & FAQs managed via Admin Panel."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/ServiceBooking" },
+      "description": "Global bookings & SRM orders scoped to customer userId or Admin."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/ContactInquiry" },
+      "description": "Global CRM support inquiries scoped to customer userId or Admin."
+    }
+  }
+}

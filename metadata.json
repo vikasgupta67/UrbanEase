@@ -1,0 +1,6 @@
+{
+  "name": "UrbanEase",
+  "description": "On-demand home services platform for verified plumbers, electricians, painters, salon therapists, and home care specialists.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
